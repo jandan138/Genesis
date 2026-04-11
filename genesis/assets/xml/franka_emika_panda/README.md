@@ -14,6 +14,13 @@ description](https://github.com/frankaemika/franka_ros/tree/develop/franka_descr
   <img src="panda.png" width="400">
 </p>
 
+## Model variants
+
+- `panda.xml` contains the full Panda arm and two-finger hand.
+- `panda_nohand.xml` contains the 7-DOF Panda arm with an attachment site in place of the hand.
+- `panda_scoop.xml` contains the 7-DOF Panda arm with a rigid U-shaped scoop attachment.
+- `panda_bowl.xml` contains the 7-DOF Panda arm with a rigid enclosed scoop/bowl attachment.
+
 ## URDF → MJCF derivation steps
 
 1. Converted the DAE [mesh
