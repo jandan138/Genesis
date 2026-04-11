@@ -1,6 +1,12 @@
-import os
+import argparse
 import math
+import os
+
 import genesis as gs
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--headless", action="store_true", default="PYTEST_VERSION" in os.environ)
+args = parser.parse_args()
 
 gs.init()
 
@@ -22,7 +28,7 @@ scene = gs.Scene(
     ),
     # renderer=gs.renderers.RayTracer(),
     renderer=gs.renderers.Rasterizer(),
-    show_viewer=True,
+    show_viewer=not args.headless,
 )
 
 plane = scene.add_entity(
@@ -37,7 +43,7 @@ cam = scene.add_camera(
     pos=(3.5, 0.0, 2.5),
     lookat=(0, 0, 0.5),
     fov=30,
-    GUI="PYTEST_VERSION" not in os.environ,
+    GUI=not args.headless,
 )
 
 scene.build()
