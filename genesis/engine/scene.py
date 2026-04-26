@@ -40,7 +40,6 @@ from genesis.recorders import RecorderManager
 from genesis.repr_base import RBC
 from genesis.utils.tools import FPSTracker
 from genesis.utils.misc import tensor_to_array, sanitize_index
-from genesis.vis import Visualizer
 from genesis.utils.warnings import warn_once
 
 if TYPE_CHECKING:
@@ -108,6 +107,14 @@ class Scene(RBC):
         show_viewer: bool | None = None,
         show_FPS: bool | None = None,  # deprecated, use profiling_options.show_FPS instead
     ):
+        if sys.platform == "linux" and os.environ.get("PYOPENGL_PLATFORM") is None and not os.environ.get("DISPLAY"):
+            if gs.backend == gs.cpu:
+                os.environ["PYOPENGL_PLATFORM"] = "osmesa"
+
+        from genesis.utils.interactive_viewer_env import prepare_interactive_viewer_env
+
+        prepare_interactive_viewer_env(bool(show_viewer))
+
         # Delay simulator import to allow specifying Quadrants array type at init
         from genesis.engine.simulator import Simulator
 
@@ -181,6 +188,8 @@ class Scene(RBC):
         )
 
         # visualizer
+        from genesis.vis import Visualizer
+
         self._visualizer = Visualizer(
             scene=self,
             show_viewer=show_viewer,

@@ -53,6 +53,26 @@ use_zerocopy: bool | None = None
 EPS: float | None = None
 
 
+def _configure_default_pyopengl_platform():
+    if sys.platform != "linux" or os.environ.get("PYOPENGL_PLATFORM") is not None or os.environ.get("DISPLAY"):
+        return
+
+    gpu_env_keys = (
+        "EGL_DEVICE_ID",
+        "CUDA_VISIBLE_DEVICES",
+        "HIP_VISIBLE_DEVICES",
+        "ROCR_VISIBLE_DEVICES",
+        "NVIDIA_VISIBLE_DEVICES",
+    )
+    if any(os.environ.get(key) not in (None, "", "-1") for key in gpu_env_keys):
+        os.environ["PYOPENGL_PLATFORM"] = "egl"
+    else:
+        os.environ["PYOPENGL_PLATFORM"] = "osmesa"
+
+
+_configure_default_pyopengl_platform()
+
+
 ########################## init ##########################
 def init(
     *,

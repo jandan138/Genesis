@@ -177,22 +177,24 @@ class OffscreenRenderer(object):
                 if flags & RenderFlags.ENV_SEPARATE:
                     gs.raise_exception("'env_separate_rigid=True' not supported on this platform.")
                 result = renderer.render(scene, flags, seg_node_map)
-                assert result is not None
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, 0)
-                glReadBuffer(GL_FRONT)
-                if depth:
-                    z_near = scene.main_camera_node.camera.znear
-                    z_far = scene.main_camera_node.camera.zfar
-                    if z_far is None:
-                        z_far = -1.0
-                    depth_arr = renderer.jit.read_depth_buf(self.viewport_height, self.viewport_width, z_near, z_far)
-                    depth_arr = renderer._resize_image(depth_arr, antialias=not seg)
-                if flags & RenderFlags.DEPTH_ONLY:
-                    retval = (depth_arr,)
+                if result == ():
+                    retval = result
                 else:
-                    color_arr = renderer.jit.read_color_buf(self.viewport_height, self.viewport_width, rgba=False)
-                    color_arr = renderer._resize_image(color_arr, antialias=not seg)
-                    retval = (color_arr, depth_arr) if depth else (color_arr,)
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0)
+                    glReadBuffer(GL_FRONT)
+                    if depth:
+                        z_near = scene.main_camera_node.camera.znear
+                        z_far = scene.main_camera_node.camera.zfar
+                        if z_far is None:
+                            z_far = -1.0
+                        depth_arr = renderer.jit.read_depth_buf(self.viewport_width, self.viewport_height, z_near, z_far)
+                        depth_arr = renderer._resize_image(depth_arr, antialias=not seg)
+                    if flags & RenderFlags.DEPTH_ONLY:
+                        retval = (depth_arr,)
+                    else:
+                        color_arr = renderer.jit.read_color_buf(self.viewport_width, self.viewport_height, rgba=False)
+                        color_arr = renderer._resize_image(color_arr, antialias=not seg)
+                        retval = (color_arr, depth_arr) if depth else (color_arr,)
         else:
             retval = ()
 
@@ -268,12 +270,13 @@ class OffscreenRenderer(object):
         self._platform.init_context()
 
         self._platform.make_current()
+        self._is_software = platform == "osmesa"
         try:
             from OpenGL.GL import glGetString, GL_RENDERER
 
             renderer = glGetString(GL_RENDERER).decode()
             gs.logger.debug(f"Using offscreen rendering OpenGL device: {renderer}")
-            self._is_software = any(e in renderer for e in ("llvmpipe", "Apple Software Renderer"))
+            self._is_software = self._is_software or any(e in renderer for e in ("llvmpipe", "Apple Software Renderer"))
         except Exception:
             pass
         if self._is_software:

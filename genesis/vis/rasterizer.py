@@ -1,5 +1,7 @@
+import importlib
 import os
 import sys
+from traceback import TracebackException
 
 import numpy as np
 
@@ -28,18 +30,46 @@ class Rasterizer(RBC):
         if self._offscreen:
             # Select PyOpenGL backend for `pyrender.OffscreenRenderer`.
             # If env variable is set, use specified platform if supported, otherwise some platform-specific default.
-            platform = os.environ.get("PYOPENGL_PLATFORM", "egl" if sys.platform == "linux" else "pyglet")
-            if platform not in ("osmesa", "pyglet", "egl"):
-                gs.logger.warning(f"PYOPENGL_PLATFORM='{platform}' not supported. Falling back to 'pyglet'.")
-                platform = "pyglet"
-            if sys.platform == "win32" and platform == "osmesa":
-                gs.raise_exception("PYOPENGL_PLATFORM='osmesa' not supported on Windows OS. Falling back to 'pyglet'.")
-                platform = "pyglet"
+            platform = os.environ.get("PYOPENGL_PLATFORM")
+            if platform is not None:
+                if platform not in ("osmesa", "pyglet", "egl"):
+                    gs.logger.warning(f"PYOPENGL_PLATFORM='{platform}' not supported. Falling back to 'pyglet'.")
+                    candidate_platforms = ("pyglet",)
+                elif sys.platform == "win32" and platform == "osmesa":
+                    gs.logger.warning("PYOPENGL_PLATFORM='osmesa' not supported on Windows OS. Falling back to 'pyglet'.")
+                    candidate_platforms = ("pyglet",)
+                else:
+                    candidate_platforms = (platform,)
+            elif sys.platform == "linux":
+                if gs.backend == gs.cpu:
+                    candidate_platforms = (
+                        ("osmesa", "egl") if not os.environ.get("DISPLAY") else ("osmesa", "egl", "pyglet")
+                    )
+                else:
+                    candidate_platforms = (
+                        ("egl", "osmesa") if not os.environ.get("DISPLAY") else ("egl", "osmesa", "pyglet")
+                    )
+            else:
+                candidate_platforms = ("pyglet",)
 
-            # Start the viewer
-            self._renderer = pyrender.OffscreenRenderer(
-                pyopengl_platform=platform, seg_node_map=self._context.seg_node_map
-            )
+            error = None
+            for i, platform in enumerate(candidate_platforms):
+                try:
+                    os.environ["PYOPENGL_PLATFORM"] = platform
+                    importlib.reload(OpenGL.platform)
+                    self._renderer = pyrender.OffscreenRenderer(
+                        pyopengl_platform=platform, seg_node_map=self._context.seg_node_map
+                    )
+                    break
+                except (OpenGL.error.Error, RuntimeError, ImportError, OSError) as e:
+                    error = e
+                    gs.logger.debug(
+                        "".join(TracebackException.from_exception(e).format())
+                    )
+                    if i == len(candidate_platforms) - 1:
+                        raise
+            else:
+                raise error
 
         self.visualizer = self._context.visualizer
 

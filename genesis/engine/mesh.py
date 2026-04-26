@@ -317,7 +317,7 @@ class Mesh(RBC):
             )
             mesh.visual = mu.surface_uvs_to_trimesh_visual(surface, uvs, len(mesh.vertices))
 
-        return cls(
+        mesh_obj = cls(
             mesh=mesh,
             surface=surface,
             uvs=uvs,
@@ -329,6 +329,22 @@ class Mesh(RBC):
             metadata=metadata,
             is_mesh_zup=is_mesh_zup,
         )
+
+        if color_factor is not None:
+            color_arr = np.array(color_factor, dtype=gs.np_float)
+            if color_arr.shape == (3,):
+                color_arr = np.concatenate([color_arr, np.array([1.0], dtype=gs.np_float)])
+            mesh_obj._color = color_arr
+        elif (
+            isinstance(mesh.visual, trimesh.visual.color.ColorVisuals)
+            or isinstance(mesh.visual, trimesh.visual.color.VertexColor)
+        ) and mesh.visual.defined:
+            color_arr = np.array(mesh.visual.main_color, dtype=gs.np_float) / 255.0
+            if color_arr.shape == (3,):
+                color_arr = np.concatenate([color_arr, np.array([1.0], dtype=gs.np_float)])
+            mesh_obj._color = color_arr
+
+        return mesh_obj
 
     @classmethod
     def from_attrs(

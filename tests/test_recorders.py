@@ -1,12 +1,43 @@
 import csv
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 import genesis as gs
 from genesis.utils.image_exporter import as_grayscale_image
+from genesis.vis.camera import Camera
 
 from .utils import assert_allclose, rgb_array_to_png_bytes
+
+
+@pytest.mark.required
+def test_camera_recording_captures_one_frame_per_scene_step():
+    class FakeRasterizer:
+        def update_scene(self, force_render=False):
+            return None
+
+        def render_camera(self, camera, rgb, depth, segmentation, normal=False):
+            rgb_arr = np.full((4, 6, 3), 7, dtype=np.uint8) if rgb else None
+            return rgb_arr, None, None, None
+
+    camera = Camera.__new__(Camera)
+    camera._is_built = True
+    camera._in_recording = False
+    camera._recorded_t_prev = -1
+    camera._recorded_imgs = []
+    camera._batch_renderer = None
+    camera._raytracer = None
+    camera._rasterizer = FakeRasterizer()
+    camera._GUI = False
+    camera._visualizer = SimpleNamespace(scene=SimpleNamespace(_t=0), has_display=False)
+
+    camera.start_recording()
+    camera.render(rgb=True, depth=False, segmentation=False, normal=False)
+    camera.render(rgb=True, depth=False, segmentation=False, normal=False)
+
+    assert len(camera._recorded_imgs) == 1
+    assert camera._recorded_t_prev == 0
 
 
 @pytest.fixture

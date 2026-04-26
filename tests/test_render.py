@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -28,6 +29,31 @@ class RENDERER_TYPE(enum.IntEnum):
     RAYTRACER = 1
     BATCHRENDER_RASTERIZER = 2
     BATCHRENDER_RAYTRACER = 3
+
+
+@pytest.mark.required
+@pytest.mark.parametrize("renderer_type", [RENDERER_TYPE.RASTERIZER])
+def test_offscreen_rasterizer_falls_back_to_next_platform(monkeypatch):
+    from genesis.vis.rasterizer import Rasterizer
+
+    attempted_platforms = []
+
+    class FakeOffscreenRenderer:
+        def __init__(self, pyopengl_platform="pyglet", seg_node_map=None):
+            attempted_platforms.append(pyopengl_platform)
+            if pyopengl_platform == "egl":
+                raise RuntimeError("EGL init failed")
+
+    monkeypatch.delenv("PYOPENGL_PLATFORM", raising=False)
+    monkeypatch.setattr(gs, "backend", gs.gpu)
+    monkeypatch.setattr("genesis.vis.rasterizer.pyrender.OffscreenRenderer", FakeOffscreenRenderer)
+
+    rasterizer = Rasterizer(viewer=None, context=SimpleNamespace(seg_node_map={}, visualizer=object()))
+
+    rasterizer.build()
+
+    assert attempted_platforms == ["egl", "osmesa"]
+    assert isinstance(rasterizer._renderer, FakeOffscreenRenderer)
 
 
 @pytest.fixture(scope="function")
